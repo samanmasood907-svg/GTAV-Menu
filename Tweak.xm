@@ -3,22 +3,33 @@
 
 typedef void (*nativeInit_t)(uint64_t hash);
 typedef void (*nativePush64_t)(uint64_t val);
-typedef uint64_t* (*nativeCall_t)();
+typedef uint64_t* (*nativeCall_t)(void);
 
-struct Vector3 {
+typedef struct {
     float x;
     float _pad0;
     float y;
     float _pad1;
     float z;
     float _pad2;
-};
+} Vector3;
+
+typedef union {
+    float f;
+    uint32_t u;
+} FloatInt;
 
 static nativeInit_t _nativeInit = NULL;
 static nativePush64_t _nativePush64 = NULL;
 static nativeCall_t _nativeCall = NULL;
 
-static void spawnMoneyDrop() {
+static uint64_t floatToArg(float val) {
+    FloatInt fi;
+    fi.f = val;
+    return (uint64_t)fi.u;
+}
+
+static void spawnMoneyDrop(void) {
     if (!_nativeInit) {
         void *handle = dlopen("@executable_path/Frameworks/ScriptHookV.dylib", RTLD_LAZY);
         if (!handle) {
@@ -33,12 +44,13 @@ static void spawnMoneyDrop() {
     if (!_nativeInit || !_nativePush64 || !_nativeCall) return;
 
     // 1. PLAYER_PED_ID()
-    _nativeInit(0xD80958FC74E988A6ULL);
-    uint64_t ped = *_nativeCall();
-    if (ped == 0) return;
+    _nativeInit(0xD80958FC74E988A6);
+    uint64_t *pedRes = _nativeCall();
+    if (!pedRes || *pedRes == 0) return;
+    uint64_t ped = *pedRes;
 
     // 2. GET_ENTITY_COORDS(ped, true)
-    _nativeInit(0x3FEF770D40960D5AULL);
+    _nativeInit(0x3FEF770D40960D5A);
     _nativePush64(ped);
     _nativePush64(1);
     Vector3 *coords = (Vector3 *)_nativeCall();
@@ -46,21 +58,21 @@ static void spawnMoneyDrop() {
 
     // 3. REQUEST_MODEL(prop_money_bag_01)
     uint32_t modelHash = 0x113FD533;
-    _nativeInit(0x963D27A58DF860ACULL);
+    _nativeInit(0x963D27A58DF860AC);
     _nativePush64(modelHash);
     _nativeCall();
 
-    // 4. CREATE_AMBIENT_PICKUP(PICKUP_MONEY_CASE, x, y, z + 1.0, 0, 10000, prop_money_bag_01, false, true)
+    // 4. CREATE_AMBIENT_PICKUP
     uint32_t pickupHash = 0x1E9A99F8;
     float x = coords->x;
     float y = coords->y + 1.0f;
     float z = coords->z + 0.5f;
 
-    _nativeInit(0x673966A0C0FD7171ULL);
+    _nativeInit(0x673966A0C0FD7171);
     _nativePush64(pickupHash);
-    _nativePush64(*(uint32_t *)&x);
-    _nativePush64(*(uint32_t *)&y);
-    _nativePush64(*(uint32_t *)&z);
+    _nativePush64(floatToArg(x));
+    _nativePush64(floatToArg(y));
+    _nativePush64(floatToArg(z));
     _nativePush64(0);
     _nativePush64(10000);
     _nativePush64(modelHash);
@@ -69,7 +81,7 @@ static void spawnMoneyDrop() {
     _nativeCall();
 }
 
-static UIWindow* getActiveWindow() {
+static UIWindow* getActiveWindow(void) {
     for (UIScene *scene in [UIApplication sharedApplication].connectedScenes) {
         if (scene.activationState == UISceneActivationStateForegroundActive && [scene isKindOfClass:[UIWindowScene class]]) {
             UIWindowScene *windowScene = (UIWindowScene *)scene;
@@ -93,7 +105,7 @@ static UIWindow* getActiveWindow() {
 @end
 
 __attribute__((constructor))
-static void initialize() {
+static void initialize(void) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(5.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         UIWindow *mainWindow = getActiveWindow();
         if (!mainWindow) return;
