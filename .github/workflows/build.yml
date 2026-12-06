@@ -13,7 +13,7 @@ jobs:
           SDK_URL="https://github.com""/theos/sdks/archive/refs/heads/master.zip"
           git clone --recursive "$THEOS_URL" $HOME/theos
           curl -L "$SDK_URL" -o master.zip
-          unzip -q master.zip -d $HOME/theos/sdks
+          ditto -xk master.zip $HOME/theos/sdks
           mv $HOME/theos/sdks/sdks-master/*.sdk $HOME/theos/sdks/
       - name: Build Tweak
         run: |
