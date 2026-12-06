@@ -7,20 +7,12 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install Theos
+      - name: Build Dylib Directly
         run: |
-          THEOS_URL="https://github.com""/theos/theos.git"
-          SDK_URL="https://github.com""/theos/sdks/archive/refs/heads/master.zip"
-          git clone --recursive "$THEOS_URL" $HOME/theos
-          curl -L "$SDK_URL" -o master.zip
-          ditto -xk master.zip $HOME/theos/sdks
-          mv $HOME/theos/sdks/sdks-master/*.sdk $HOME/theos/sdks/
-      - name: Build Tweak
-        run: |
-          export THEOS=$HOME/theos
-          make package FINALPACKAGE=1
+          SDK_PATH=$(xcrun --sdk iphoneos --show-sdk-path)
+          clang -arch arm64 -isysroot "$SDK_PATH" -miphoneos-version-min=14.0 -dynamiclib -fobjc-arc -x objective-c -framework UIKit -framework Foundation Tweak.xm -o GTAVMenu.dylib
       - name: Upload Dylib
         uses: actions/upload-artifact@v4
         with:
           name: GTAVMenu-dylib
-          path: .theos/obj/*.dylib
+          path: GTAVMenu.dylib
